@@ -1,27 +1,21 @@
-#include "core.h"
 #include "Qtinit.h"
 #include "SDLinit.h"
-#include <QMessageBox>
+#include "interface.h"
 
 int main(int argc, char *argv[]) {
-    // Инициализация ядра Qt
     QtInit qtApp(argc, argv);
 
-    // Инициализация ядра SDL
     QString sdlError;
     if (!SDLInit::init(sdlError)) {
-        QtInit::showCriticalError("[ERROR] SDL3", sdlError);
+        QtInit::showCriticalError("SDL3 Error", sdlError);
         return -1;
     }
 
-    // Проверка инициализации
-    QMessageBox::information(
-        nullptr,
-        "Initialization Check",
-        "QtInit and SDLInit have been successfully launched!"
-    );
+    MainWindow window;
+    window.show();
 
-    // Очистка ресурсов SDL
+    int exitCode = qtApp.run();
+
     SDLInit::shutdown();
-    return 0;
+    return exitCode;
 }
