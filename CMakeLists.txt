@@ -6,8 +6,9 @@ project(${APP_NAME} LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
+set(CMAKE_AUTORCC ON)
 
-add_executable(${PROJECT_NAME}
+set(PROJECT_SOURCES
         src/main.cpp
         src/core.h
         src/SDLinit.h
@@ -20,7 +21,14 @@ add_executable(${PROJECT_NAME}
         src/interface.h
         src/send.h
         src/send.cpp
+        src/resources.qrc
 )
+
+if(WIN32)
+    list(APPEND PROJECT_SOURCES src/app_icon.rc)
+endif()
+
+add_executable(${PROJECT_NAME} ${PROJECT_SOURCES})
 
 # Под виндятину локально библы
 if(WIN32)
