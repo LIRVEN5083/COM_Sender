@@ -74,7 +74,7 @@ void SticksWidget::drawSingleStick(QPainter& p, QPointF center, float radius, fl
 /// TODO: Главное окно
 
 MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
-    setWindowTitle("COM_Sender — Stick Visualizer");
+    setWindowTitle("COM_Sender — Arduino Nano Controller");
     resize(1000, 600);
 
     // Окно всегда держит фокус для перехвата клавиш, даже если крутили ползунки
@@ -82,19 +82,25 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
 
     setupUI();
 
-    // Подключаем вывод логов из InputManager в наш терминал
+    // Подключаем вывод логов из модулей ввода и отправки в терминал
     inputManager_.onLog = [this](const QString& msg) {
         appendLog(msg);
     };
+    packetSender_.onLog = [this](const QString& msg) {
+        appendLog(msg);
+    };
 
-    appendLog("[SYSTEM] Interface initialized.");
+    appendLog("[SYSTEM] Interface and modules initialized.");
     appendLog("[INPUT] Ready: Use WASD / Arrows or Gamepad (DualShock / Xbox).");
 
-    // Запускаем главный цикл опроса и отрисовки по таймеру
+    // Запускаем автоматический поиск Arduino Nano по COM-портам
+    packetSender_.startSearch();
+
+    // Запускаем главный цикл опроса, отрисовки и отправки по таймеру
     deltaTimer_.start();
     loopTimer_ = new QTimer(this);
     connect(loopTimer_, &QTimer::timeout, this, &MainWindow::onTick);
-    updateTimerInterval();
+    loopTimer_->start(16);
 }
 
 void MainWindow::setupUI() {
@@ -105,19 +111,53 @@ void MainWindow::setupUI() {
     mainLayout->setContentsMargins(6, 6, 6, 6);
     mainLayout->setSpacing(6);
 
-    // ВСТРОЕННЫЙ ТЕРМИНАЛ
+    // ЛЕВОЕ ПРОСТРАНСТВО: ВСТРОЕННЫЙ ТЕРМИНАЛ + КНОПКИ УПРАВЛЕНИЯ СВЯЗЬЮ
     auto* leftPanel = new QVBoxLayout();
     leftPanel->setSpacing(0);
 
-    auto* logHeader = new QLabel(" TERMINAL / LOG");
-    logHeader->setStyleSheet(
-        "font-weight: bold;"
-        "color: #00dcff;"
-        "padding: 6px;"
+    auto* logTopBar = new QWidget();
+    logTopBar->setStyleSheet(
         "background-color: #1c1c20;"
         "border: 1px solid #333;"
         "border-bottom: none;"
     );
+    auto* logTopLayout = new QHBoxLayout(logTopBar);
+    logTopLayout->setContentsMargins(8, 4, 6, 4);
+
+    auto* logHeader = new QLabel("TERMINAL / LOG");
+    logHeader->setStyleSheet("font-weight: bold; color: #00dcff; border: none;");
+
+    QString btnStyle =
+        "QPushButton {"
+        "  background-color: #28282e;"
+        "  color: #dcdce0;"
+        "  border: 1px solid #444;"
+        "  padding: 3px 8px;"
+        "  font-weight: bold;"
+        "  font-size: 11px;"
+        "}"
+        "QPushButton:hover { background-color: #34343c; border-color: #00dcff; }"
+        "QPushButton:pressed { background-color: #1e1e24; }";
+
+    pingBtn_ = new QPushButton("PING");
+    pingBtn_->setFocusPolicy(Qt::NoFocus);
+    pingBtn_->setStyleSheet(btnStyle);
+    connect(pingBtn_, &QPushButton::clicked, this, [this]() {
+        packetSender_.sendPing();
+    });
+
+    rescanBtn_ = new QPushButton("RESCAN");
+    rescanBtn_->setFocusPolicy(Qt::NoFocus);
+    rescanBtn_->setStyleSheet(btnStyle);
+    connect(rescanBtn_, &QPushButton::clicked, this, [this]() {
+        appendLog("[USER] Manual port rescan triggered.");
+        packetSender_.startSearch();
+    });
+
+    logTopLayout->addWidget(logHeader);
+    logTopLayout->addStretch();
+    logTopLayout->addWidget(pingBtn_);
+    logTopLayout->addWidget(rescanBtn_);
 
     logConsole_ = new QPlainTextEdit();
     logConsole_->setReadOnly(true);
@@ -133,11 +173,11 @@ void MainWindow::setupUI() {
         "}"
     );
 
-    leftPanel->addWidget(logHeader);
+    leftPanel->addWidget(logTopBar);
     leftPanel->addWidget(logConsole_);
     mainLayout->addLayout(leftPanel, 38); // Левая часть занимает ~38% ширины
 
-    // --- ПРАВОЕ ПРОСТРАНСТВО: 3 ПОЛЗУНКА СВЕРХУ + КРУГИ СТИКОВ ---
+    // ПРАВОЕ ПРОСТРАНСТВО: 3 ПОЛЗУНКА СВЕРХУ + КРУГИ СТИКОВ
     auto* rightPanel = new QVBoxLayout();
     rightPanel->setSpacing(6);
 
@@ -175,7 +215,8 @@ void MainWindow::setupUI() {
 
     createSliderRow(0, "Sensitivity (%):", 0, 100, settings_.sensitivity, sensSlider_, sensSpin_);
     createSliderRow(1, "Dynamics (0 = OFF):", 0, 100, settings_.dynamics, dynSlider_, dynSpin_);
-    createSliderRow(2, "Frequency (Hz):", 1, 250, settings_.frequencyHz, freqSlider_, freqSpin_);
+    createSliderRow(2, "nRF24 Freq (MHz):", Protocol::NRF_MIN_MHZ, Protocol::NRF_MAX_MHZ,
+                    settings_.radioFreqMHz, freqSlider_, freqSpin_);
 
     // Привязываем изменение значений к структуре настроек
     connect(sensSpin_, QOverload<int>::of(&QSpinBox::valueChanged), this, [this](int val) {
@@ -184,9 +225,12 @@ void MainWindow::setupUI() {
     connect(dynSpin_, QOverload<int>::of(&QSpinBox::valueChanged), this, [this](int val) {
         settings_.dynamics = val;
     });
+    // Коннект смены несущей частоты радиомодуля nRF24L01
     connect(freqSpin_, QOverload<int>::of(&QSpinBox::valueChanged), this, [this](int val) {
-        settings_.frequencyHz = val;
-        updateTimerInterval();
+        settings_.radioFreqMHz = val;
+        int channel = val - Protocol::NRF_MIN_MHZ;
+        appendLog(QString("[RADIO] Frequency set to %1 MHz (nRF24 CH %2)").arg(val).arg(channel));
+        packetSender_.sendRadioFrequency(static_cast<uint16_t>(val));
     });
 
     sticksWidget_ = new SticksWidget();
@@ -196,17 +240,17 @@ void MainWindow::setupUI() {
     mainLayout->addLayout(rightPanel, 62); // Правая часть занимает ~62% ширины
 }
 
-void MainWindow::updateTimerInterval() {
-    int intervalMs = std::max(1, 1000 / settings_.frequencyHz);
-    loopTimer_->start(intervalMs);
-}
-
 void MainWindow::appendLog(const QString& text) {
     QString timeStr = QDateTime::currentDateTime().toString("HH:mm:ss.zzz");
     logConsole_->appendPlainText(QString("[%1] %2").arg(timeStr, text));
 }
 
 void MainWindow::keyPressEvent(QKeyEvent* event) {
+    // Возвращаем фокус главному окну после редактирования чисел в SpinBox
+    if (event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter || event->key() == Qt::Key_Escape) {
+        setFocus();
+    }
+
     if (!event->isAutoRepeat()) {
         inputManager_.setKeyState(event->key(), true);
     }
@@ -222,11 +266,15 @@ void MainWindow::keyReleaseEvent(QKeyEvent* event) {
 
 void MainWindow::onTick() {
     float dt = deltaTimer_.restart() / 1000.0f;
-    if (dt > 0.1f) dt = 0.1f; // Защита от скачков времени при перетаскивании окна
+    if (dt > 0.1f) dt = 0.1f;
 
-    // Обновляем состояние стиков и динамику
+    // Обновляем физику ввода и динамику стиков
     inputManager_.update(dt, settings_);
 
     // Перерисовываем положение точек в кругах
     sticksWidget_->setStickState(inputManager_.getNormalizedState());
+
+    // Собираем бинарный пакет и отдаем в PacketSender
+    ControlPacket pkt = inputManager_.buildPacket();
+    packetSender_.sendPacket(pkt);
 }

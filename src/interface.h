@@ -2,9 +2,11 @@
 
 #include "core.h"
 #include "input.h"
+#include "send.h"
 #include <QMainWindow>
 #include <QWidget>
 #include <QPlainTextEdit>
+#include <QPushButton>
 #include <QSlider>
 #include <QSpinBox>
 #include <QTimer>
@@ -36,19 +38,21 @@ public:
     void appendLog(const QString& text);
 
 protected:
-    // Перехват клавиш клавиатуры (WASD / Стрелки) для передачи в InputManager
+    // Перехват клавиш клавиатуры (WASD / ЦФЫВ / Стрелки) для передачи в InputManager
     void keyPressEvent(QKeyEvent* event) override;
     void keyReleaseEvent(QKeyEvent* event) override;
 
 private slots:
     void onTick();
-    void updateTimerInterval();
 
 private:
     AppSettings settings_;
     InputManager inputManager_;
+    PacketSender packetSender_;
 
     QPlainTextEdit* logConsole_ = nullptr;
+    QPushButton* rescanBtn_     = nullptr;
+    QPushButton* pingBtn_       = nullptr;
     SticksWidget* sticksWidget_ = nullptr;
 
     QSlider *sensSlider_ = nullptr, *dynSlider_ = nullptr, *freqSlider_ = nullptr;

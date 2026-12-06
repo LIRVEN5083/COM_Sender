@@ -7,7 +7,7 @@ int main(int argc, char *argv[]) {
 
     QString sdlError;
     if (!SDLInit::init(sdlError)) {
-        QtInit::showCriticalError("SDL3 Error", sdlError);
+        QtInit::showCriticalError("SDL3 Initialization Error", sdlError);
         return -1;
     }
 

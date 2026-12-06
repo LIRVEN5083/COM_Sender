@@ -26,14 +26,15 @@ add_executable(${PROJECT_NAME}
 if(WIN32)
     set(EXT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/src/external")
 
-    # Наш локальный Qt
+    # Наш локальный Qt (Widgets + SerialPort)
     list(APPEND CMAKE_PREFIX_PATH "${EXT_DIR}/Qt")
-    find_package(Qt6 REQUIRED COMPONENTS Widgets)
+    find_package(Qt6 REQUIRED COMPONENTS Widgets SerialPort)
 
     # Наш локальный SDL3
     target_include_directories(${PROJECT_NAME} PRIVATE "${EXT_DIR}/SDL3/include")
     target_link_libraries(${PROJECT_NAME} PRIVATE
             Qt6::Widgets
+            Qt6::SerialPort
             "${EXT_DIR}/SDL3/lib/libSDL3.dll.a"
     )
 
@@ -46,6 +47,7 @@ if(WIN32)
             "${EXT_DIR}/Qt/bin/Qt6Core.dll"
             "${EXT_DIR}/Qt/bin/Qt6Gui.dll"
             "${EXT_DIR}/Qt/bin/Qt6Widgets.dll"
+            "${EXT_DIR}/Qt/bin/Qt6SerialPort.dll"
             "${EXT_DIR}/Qt/bin/libgcc_s_seh-1.dll"
             "${EXT_DIR}/Qt/bin/libstdc++-6.dll"
             "${EXT_DIR}/Qt/bin/libwinpthread-1.dll"
@@ -70,12 +72,13 @@ if(WIN32)
     )
 
 elseif(UNIX)
-    # Под пингвина берем системные библы
-    find_package(Qt6 REQUIRED COMPONENTS Widgets)
+    # Под пингвина берем системные библы (qt6-base-dev, libqt6serialport6-dev, libsdl3-dev)
+    find_package(Qt6 REQUIRED COMPONENTS Widgets SerialPort)
     find_package(SDL3 REQUIRED CONFIG)
 
     target_link_libraries(${PROJECT_NAME} PRIVATE
             Qt6::Widgets
+            Qt6::SerialPort
             SDL3::SDL3
     )
 endif()

@@ -15,6 +15,8 @@ namespace Protocol {
     constexpr uint8_t HEADER_2     = 0xAA; // Второй стартовый байт (защита)
     constexpr uint8_t STICK_CENTER = 127;  // Stick 0..255
     constexpr size_t  PACKET_SIZE  = 8;    // Размер пакета
+    constexpr uint16_t NRF_MIN_MHZ   = 2400;
+    constexpr uint16_t NRF_MAX_MHZ   = 2525;
 }
 
 // Коннект комманды
@@ -22,6 +24,7 @@ enum class PacketType : uint8_t {
     // Системные команды связи
     CMD_PING        = 0x01, // пинг ПК
     CMD_PONG        = 0x02, // Ответ от контроллера
+    CMD_SET_FREQ    = 0x03, // Частота
 
     // Пакеты с данными
     DATA_STICKS     = 0x10  // координаты двух стиков (4 байта)
@@ -78,17 +81,30 @@ struct ControlPacket {
         pkt.updateChecksum();
         return pkt;
     }
+
+    static ControlPacket makeSetFreq(uint16_t freqMHz) {
+        uint16_t clamped = std::clamp(freqMHz, Protocol::NRF_MIN_MHZ, Protocol::NRF_MAX_MHZ);
+        uint8_t channel = static_cast<uint8_t>(clamped - Protocol::NRF_MIN_MHZ); // Канал 0..125
+
+        ControlPacket pkt;
+        pkt.type   = static_cast<uint8_t>(PacketType::CMD_SET_FREQ);
+        pkt.leftX  = static_cast<uint8_t>(clamped & 0xFF);        // Младший байт частоты (МГц)
+        pkt.leftY  = static_cast<uint8_t>((clamped >> 8) & 0xFF); // Старший байт частоты (МГц)
+        pkt.rightX = channel;                                     // Готовый номер канала nRF24 (0..125)
+        pkt.rightY = 0;
+        pkt.updateChecksum();
+        return pkt;
+    }
 };
 #pragma pack(pop)
 
-// Страховка на этапе компиляции: пакет всегда весит строго 8 байт
 static_assert(sizeof(ControlPacket) == Protocol::PACKET_SIZE, "ControlPacket must be exactly 8 bytes!");
 
 // Настройки
 struct AppSettings {
-    int sensitivity = 100; // Чувствительность (0..100%) - ограничивает максимальный радиус отклонения стика
-    int dynamics    = 20;  // Динамика (0..100) - 0 отключает плавность (мгновенно), >0 задает инерцию разгона
-    int frequencyHz = 60;  // Частота (1..250 Гц) - сколько раз в секунду обновляется ввод и формируется пакет
+    int sensitivity  = 100;  // Чувствительность (0..100%)
+    int dynamics     = 20;   // Динамика (0..100)
+    int radioFreqMHz = 2476; // Частота радиоэфира nRF24L01 в МГц (2400..2525)
 };
 
 // Стейт стика
