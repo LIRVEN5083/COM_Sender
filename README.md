@@ -22,7 +22,7 @@ A cross-platform desktop application (Windows / Linux) for capturing gamepad or 
 
 ---
 
-## 🛠 Tech Stack
+## Tech Stack
 
 * **Language:** C++
 * **GUI & Serial Communication:** Qt (`QtWidgets`, `QtSerialPort`)
@@ -32,7 +32,7 @@ A cross-platform desktop application (Windows / Linux) for capturing gamepad or 
 
 ---
 
-## 📡 Binary Protocol Specification
+## Binary Protocol Specification
 
 * **Baudrate:** `115200` bps
 * **PC Stream Rate:** `~60 Hz` (`~16 ms` interval)
@@ -69,7 +69,7 @@ bool isValid = (pkt.header1 == 0x55) && (pkt.header2 == 0xAA) && (pkt.checksum =
 
 ---
 
-## 🚀 Build & Run
+## Build & Run
 
 ### Prerequisites
 * C++17 compatible compiler (MSVC / GCC / Clang)
