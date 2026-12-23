@@ -104,7 +104,7 @@ static_assert(sizeof(ControlPacket) == Protocol::PACKET_SIZE, "ControlPacket mus
 struct AppSettings {
     int sensitivity  = 100;  // Чувствительность (0..100%)
     int dynamics     = 20;   // Динамика (0..100)
-    int radioFreqMHz = 2476; // Частота радиоэфира nRF24L01 в МГц (2400..2525)
+    int radioFreqMHz = 2508; // Частота радиоэфира nRF24L01 в МГц (2400..2525)
 };
 
 // Стейт стика
