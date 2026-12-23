@@ -85,7 +85,58 @@ cd COM_Sender
 cmake -B build && cmake --build build
 ```
 
+## Firmware
+
+The application is designed to work with a dedicated Arduino Nano v3 firmware:
+
+**[UART-NRF Bridge](https://github.com/LIRVEN5083/uart-nrf-bridge)**
+
+A lightweight embedded firmware responsible for receiving 8-byte binary control packets over UART and forwarding them to an **nRF24L01+ PA/LNA** transceiver for wireless transmission.
+
+### System Architecture
+
+```text
+┌──────────────────────────┐
+│        COM_Sender        │
+│                          │
+│  Gamepad / Keyboard      │
+│  Input Processing        │
+│  Binary Packet Encoding  │
+└────────────┬─────────────┘
+             │
+             │ UART (115200 baud)
+             │ 8-byte packets
+             ▼
+┌──────────────────────────┐
+│      Arduino Nano v3     │
+│                          │
+│       UART-NRF Bridge    │
+│       Firmware           │
+└────────────┬─────────────┘
+             │
+             │ SPI
+             ▼
+┌──────────────────────────┐
+│       nRF24L01+          │
+│       PA / LNA           │
+│                          │
+│   2.4 GHz Wireless Link  │
+└──────────────────────────┘
+```
+
+### Compatibility
+
+Both projects share the same binary communication protocol:
+
+- 8-byte fixed-size packets.
+- UART communication at 115200 baud (8N1).
+- Synchronization header: `0x55 0xAA`.
+- XOR checksum validation.
+- Shared command identifiers (`CMD_PING`, `CMD_PONG`, `CMD_SET_FREQ`, `DATA_STICKS`).
+
+**Firmware source code:** [github.com/LIRVEN5083/uart-nrf-bridge](https://github.com/LIRVEN5083/uart-nrf-bridge)
+
 ### Flashing the Firmware
-1. Open the sketch from the `/firmware` directory in Arduino IDE or PlatformIO.
-2. Select **Arduino Nano** (Processor: ATmega328P).
-3. Upload the firmware and connect the board to your PC via USB Type-C.
+1. Clone the companion firmware repository: `git clone https://github.com/LIRVEN5083/uart-nrf-bridge`
+2. Open the project in **PlatformIO** (`board = nanoatmega328`, ATmega328P old bootloader).
+3. Build and upload (`pio run --target upload`), then connect the board to your PC via USB Type-C.
