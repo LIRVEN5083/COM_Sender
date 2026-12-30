@@ -1,0 +1,16 @@
+
+.git
+.gitignore
+.vscode
+.idea
+
+build/
+build-linux/
+release/
+
+src/external/
+
+*.exe
+*.dll
+*.a
+*.o
